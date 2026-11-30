@@ -8,7 +8,7 @@
   - Images, icons and the QR library CDN file: CACHE-FIRST (they never change).
   - API calls (Apps Script) are never intercepted.
 */
-const CACHE_NAME = "digicard-v5200";
+const CACHE_NAME = "digicard-v5310";
 const BASE_PATH = new URL(self.registration.scope).pathname;
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -18,6 +18,7 @@ const PRECACHE_ASSETS = [
     "style.css",
     "script.js",
     "common.js",
+    "license.js",
     "picker.js",
     "install.js",
     "manifest.json",

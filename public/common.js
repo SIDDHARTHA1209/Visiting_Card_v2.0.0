@@ -249,6 +249,9 @@ var DVC=(function(){
     );
 
     if(!data||data.success===false){
+      if(data&&data.licenseRequired){
+        try{window.dispatchEvent(new CustomEvent("dvc-license-required"));}catch(e){}
+      }
       throw new Error((data&&data.error)||"Request failed.");
     }
 

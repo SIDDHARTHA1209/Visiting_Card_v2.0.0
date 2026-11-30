@@ -128,7 +128,8 @@ html,body{overflow-x:hidden}
   #out{order:4}
   .btn.ghost{padding:9px 13px;font-size:13px}
   .tabs{order:5;width:100%}
-  .tab{flex:1;padding:10px 8px;font-size:13.5px}
+  .tabs{overflow-x:auto;scrollbar-width:none}
+  .tab{flex:1 0 auto;padding:10px 12px;font-size:13.5px}
   main{padding:18px 14px 50px}
   h2{font-size:20px}
   .card{padding:14px;border-radius:16px}
@@ -148,6 +149,39 @@ html,body{overflow-x:hidden}
   tbody td.empty{display:block;text-align:center}
   tbody td.empty::before{content:none}
 }
+
+/* ---------- licences & payments ---------- */
+.kpis.five{grid-template-columns:repeat(2,1fr)}
+@media(min-width:760px){.kpis.five{grid-template-columns:repeat(6,1fr)}}
+.kpis.five .kpi b{font-size:26px}
+.lc{padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(7,11,26,.35);margin-bottom:10px}
+.lc.act{border-color:rgba(45,212,167,.55);box-shadow:0 0 0 1px rgba(45,212,167,.25) inset}
+.lc .row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.lc b{font-size:15px}
+.lc .m{color:var(--muted);font-size:12.5px;margin-top:3px;word-break:break-all}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sm{padding:8px 12px;font-size:13px;border-radius:10px}
+.btn.ok{background:linear-gradient(135deg,#1fb98f,#2dd4a7);box-shadow:none;color:#06241b}
+.btn.bad{background:rgba(255,107,129,.16);color:var(--red);box-shadow:none;border:1px solid rgba(255,107,129,.4)}
+.pill.g{background:rgba(255,194,74,.16);color:var(--gold)}
+.pill.r{background:rgba(255,107,129,.16);color:var(--red)}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.hd h3{margin:0}
+.grid2{display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:700px){.grid2{grid-template-columns:1fr 1fr}}
+.mini{width:100%;padding:11px 12px;border-radius:11px;font-size:15px;color:var(--text);background:rgba(7,11,26,.7);border:1px solid var(--line);outline:none}
+.mini:focus{border-color:var(--accent)}
+.lab{display:block;margin:10px 0 5px;font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.mod{position:fixed;inset:0;z-index:50;background:rgba(5,8,18,.72);display:grid;place-items:center;padding:16px}
+.mod-in{width:100%;max-width:440px;max-height:92vh;overflow:auto;padding:20px;border-radius:20px;background:var(--panel);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.mod-in h3{margin:0 0 6px}
+.mod-in p{margin:0 0 6px;color:var(--muted);font-size:14px;line-height:1.5}
+.mod-err{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:#0e3b2e;color:#c9fff0;padding:11px 18px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast.e{background:#4a1520;color:#ffd3da}
+.log div{padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.log b{color:var(--text)}
+td.num,th.num{text-align:right}
 </style>
 </head>
 <body>
@@ -182,6 +216,8 @@ html,body{overflow-x:hidden}
       <nav class="tabs" aria-label="Sections">
         <button class="tab on" data-tab="overview" type="button">Overview</button>
         <button class="tab" data-tab="users" type="button">Users &amp; installs</button>
+        <button class="tab" data-tab="licences" type="button">Licences</button>
+        <button class="tab" data-tab="payments" type="button">Payments</button>
       </nav>
       <div class="sp"></div>
       <button class="btn ghost" id="refresh" type="button">Refresh</button>
@@ -222,10 +258,84 @@ html,body{overflow-x:hidden}
         <div class="table-wrap"><table id="t"></table></div>
       </div>
     </section>
+
+    <!-- Licences -->
+    <section id="view-licences" class="hidden">
+      <h2>Licences</h2>
+      <p class="sub">Subscriptions, payment methods and requests waiting for you.</p>
+      <div class="kpis five" id="licKpis"></div>
+
+      <div class="card">
+        <h3>Waiting for approval <span class="pill g" id="pendCount">0</span></h3>
+        <div id="pendList"></div>
+      </div>
+
+      <div class="card">
+        <div class="hd"><h3>Payment methods</h3><button class="btn ghost sm" id="addMethod" type="button">+ Add method</button></div>
+        <p class="sub" style="margin:-4px 0 12px">New payments go to the <b>active</b> method. Each request remembers the method that was shown to the payer.</p>
+        <div id="methodList"></div>
+      </div>
+
+      <div class="card">
+        <div class="hd"><h3>Plans</h3><button class="btn ghost sm" id="addPlan" type="button">+ Add plan</button></div>
+        <p class="sub" style="margin:-4px 0 12px">A price change only affects new payments.</p>
+        <div id="planList"></div>
+      </div>
+
+      <div class="card">
+        <h3>Settings</h3>
+        <div class="grid2">
+          <div><label class="lab" for="sWa">WhatsApp number (with country code)</label><input class="mini" id="sWa" inputmode="numeric"></div>
+          <div><label class="lab" for="sSup">Support message</label><input class="mini" id="sSup"></div>
+          <div><label class="lab" for="sTrial">Free days for a new device</label><input class="mini" id="sTrial" inputmode="numeric"></div>
+          <div><label class="lab" for="sGrace">Grace days after expiry</label><input class="mini" id="sGrace" inputmode="numeric"></div>
+          <div><label class="lab" for="sRem">Reminder days before expiry</label><input class="mini" id="sRem" inputmode="numeric"></div>
+        </div>
+        <div class="acts"><button class="btn sm" id="saveSettings" type="button">Save settings</button></div>
+        <p class="sub" style="margin:10px 0 0">Free days apply to devices that start from now on. Existing devices keep their dates.</p>
+      </div>
+
+      <div class="card">
+        <h3>Subscriptions</h3>
+        <div class="bar">
+          <input class="search" id="lq" type="search" placeholder="Search phone or App ID">
+          <select class="sortsel" id="lst" style="display:block;flex:0 0 auto" aria-label="Filter by state">
+            <option value="">All states</option><option value="trial">Free trial</option><option value="active">Paid</option><option value="grace">Grace</option><option value="expired">Expired</option><option value="blocked">Blocked</option>
+          </select>
+        </div>
+        <div class="count" id="lcount"></div>
+        <div class="table-wrap"><table id="lt"></table></div>
+      </div>
+
+      <div class="card"><h3>Recent changes</h3><div class="log" id="logList"></div></div>
+    </section>
+
+    <!-- Payments -->
+    <section id="view-payments" class="hidden">
+      <h2>Payments</h2>
+      <p class="sub">Approved payments and where the money went.</p>
+      <div class="kpis five" id="payKpis"></div>
+      <div class="card">
+        <h3>By UPI ID / payment link</h3>
+        <div class="table-wrap"><table id="pst"></table></div>
+      </div>
+      <div class="card">
+        <div class="bar">
+          <select class="sortsel" id="pfm" style="display:block;flex:1 1 200px" aria-label="Filter by method"></select>
+          <input class="mini" id="pfrom" type="date" style="flex:1 1 130px;width:auto" aria-label="From date">
+          <input class="mini" id="pto" type="date" style="flex:1 1 130px;width:auto" aria-label="To date">
+          <button class="btn ghost" id="pcsv" type="button">Download CSV</button>
+        </div>
+        <div class="count" id="pcount"></div>
+        <div class="table-wrap"><table id="pt"></table></div>
+      </div>
+    </section>
   </main>
 </div>
 
-<script src="../common.js?v=5000"></script>
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="../common.js?v=5300"></script>
 <script>
 (function(){
   var $=function(i){return document.getElementById(i);};
@@ -340,12 +450,257 @@ html,body{overflow-x:hidden}
     a.click();
   }
 
+
+  /* =============== licences & payments =============== */
+  var LIC=null,licLoaded=false;
+  var money=function(n){return"₹"+Number(n||0).toLocaleString("en-IN");};
+  var day=function(v){if(!v)return"-";var d=new Date(v);return isNaN(d)?"-":d.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"});};
+  var STATE={trial:["Free trial","n"],active:["Paid","y"],grace:["Grace","g"],expired:["Expired","r"],blocked:["Blocked","r"]};
+
+  function toast(msg,bad){
+    var t=$("toast");t.textContent=msg;t.className="toast"+(bad?" e":"");
+    clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.add("hidden");},3200);
+  }
+
+  async function act(body){
+    body.action="adminlicact";body.key=adminKey;
+    var r=await fetch(DVC.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+    var d=await r.json();
+    if(!d.success)throw new Error(d.error||"Request failed.");
+    return d;
+  }
+
+  /* small dialog: html = body, returns the element; onOk(root) may return a promise and throw to show an error */
+  function modal(title,html,okLabel,onOk,danger){
+    var m=document.createElement("div");m.className="mod";
+    m.innerHTML='<div class="mod-in" role="dialog" aria-modal="true"><h3>'+esc(title)+'</h3>'+html+
+      '<div class="mod-err"></div><div class="acts"><button class="btn sm'+(danger?' bad':'')+'" data-ok type="button">'+esc(okLabel)+'</button><button class="btn ghost sm" data-x type="button">Cancel</button></div></div>';
+    document.body.appendChild(m);
+    var close=function(){m.remove();};
+    m.querySelector("[data-x]").onclick=close;
+    m.addEventListener("click",function(e){if(e.target===m)close();});
+    m.querySelector("[data-ok]").onclick=async function(){
+      var b=this;b.disabled=true;
+      try{await onOk(m);close();}
+      catch(e){m.querySelector(".mod-err").textContent=e.message||"Something went wrong.";b.disabled=false;}
+    };
+    var f=m.querySelector("input");if(f)f.focus();
+    return m;
+  }
+  var val=function(m,n){return m.querySelector('[name="'+n+'"]').value.trim();};
+
+  async function loadLic(quiet){
+    try{
+      LIC=await api("adminlicense");
+      licLoaded=true;
+      renderLic();renderPay();
+    }catch(e){if(!quiet)toast(e.message,true);}
+  }
+
+  async function run(body,msg){
+    try{await act(body);toast(msg||"Saved");await loadLic(true);}
+    catch(e){toast(e.message,true);}
+  }
+
+  function renderLic(){
+    var sm=LIC.summary||{},pend=LIC.requests.filter(function(r){return r.status==="Pending";});
+    $("licKpis").innerHTML=
+      kpi(sm.trial||0,"Free trial","people","#7c8cff")+
+      kpi(sm.active||0,"Paid","install","#2dd4a7")+
+      kpi(sm.grace||0,"In grace period","pulse","#ffc24a")+
+      kpi(sm.expired||0,"Expired","open","#ff6b81")+
+      kpi(sm.blocked||0,"Blocked","eye","#ff6b81")+
+      kpi(pend.length,"Waiting for approval","card","#b06bff");
+
+    $("pendCount").textContent=pend.length;
+    $("pendList").innerHTML=pend.length?pend.map(function(r){
+      return'<div class="lc"><div class="row"><b>'+esc(r.name)+' · '+money(r.amount)+'</b><span class="pill g">'+esc(r.planName)+' · '+r.days+' days</span></div>'+
+        '<div class="m">Phone '+esc(r.phone)+' · UTR <b style="color:var(--text)">'+esc(r.utr)+'</b></div>'+
+        '<div class="m">Paid to: '+esc(methodName(r.methodId,r.upiId))+' · sent '+when(r.createdAt)+'</div>'+
+        '<div class="m">Device '+esc(r.appId.slice(0,10))+'…</div>'+
+        '<div class="acts"><button class="btn ok sm" data-approve="'+esc(r.requestId)+'" type="button">Approve</button><button class="btn bad sm" data-reject="'+esc(r.requestId)+'" type="button">Reject</button></div></div>';
+    }).join(""):'<div class="empty">Nothing waiting. 🎉</div>';
+
+    $("methodList").innerHTML=LIC.methods.length?LIC.methods.map(function(m){
+      return'<div class="lc'+(m.active?" act":"")+'"><div class="row"><b>'+esc(m.label)+'</b><span>'+
+        (m.active?'<span class="pill y">Active</span> ':'')+(m.hidden?'<span class="pill n">Hidden</span>':'')+'</span></div>'+
+        '<div class="m">'+(m.type==="LINK"?esc(m.link):esc(m.upiId))+(m.payeeName?' · '+esc(m.payeeName):'')+'</div>'+
+        '<div class="acts">'+
+        (m.active||m.hidden?'':'<button class="btn ok sm" data-setactive="'+esc(m.methodId)+'" type="button">Set as active</button>')+
+        '<button class="btn ghost sm" data-editm="'+esc(m.methodId)+'" type="button">Edit</button>'+
+        (m.active?'':'<button class="btn ghost sm" data-hidem="'+esc(m.methodId)+'" data-h="'+(m.hidden?0:1)+'" type="button">'+(m.hidden?"Show":"Hide")+'</button>'+
+        '<button class="btn bad sm" data-rmm="'+esc(m.methodId)+'" type="button">Remove</button>')+
+        '</div></div>';
+    }).join(""):'<div class="empty">No payment methods yet.</div>';
+
+    $("planList").innerHTML=LIC.plans.map(function(p){
+      return'<div class="lc"><div class="row"><b>'+esc(p.name)+' · '+money(p.price)+'</b><span>'+(p.badge?'<span class="pill g">'+esc(p.badge)+'</span> ':'')+(p.active?'':'<span class="pill n">Off</span>')+'</span></div>'+
+        '<div class="m">'+p.days+' days</div><div class="acts"><button class="btn ghost sm" data-editp="'+esc(p.planId)+'" type="button">Edit</button></div></div>';
+    }).join("");
+
+    var st=LIC.settings||{};
+    $("sWa").value=st.whatsapp||"";$("sSup").value=st.supportText||"";
+    $("sTrial").value=st.trialDays||"";$("sGrace").value=st.graceDays||"";$("sRem").value=st.reminderDays||"";
+
+    renderSubs();
+    $("logList").innerHTML=(LIC.log||[]).length?LIC.log.map(function(l){
+      return'<div><b>'+esc(l.action)+'</b> · '+esc(l.detail)+' <span style="float:right">'+when(l.at)+'</span></div>';
+    }).join(""):'<div class="empty">No changes yet.</div>';
+  }
+
+  function methodName(id,fallback){
+    var m=(LIC.methods||[]).filter(function(x){return x.methodId===id;})[0];
+    return m?(m.label+" ("+(m.upiId||m.link)+")"):(fallback||"-");
+  }
+
+  function renderSubs(){
+    var q=$("lq").value.trim().toLowerCase(),f=$("lst").value;
+    var list=LIC.licenses.filter(function(l){
+      if(f&&l.state!==f)return false;
+      return !q||l.appId.toLowerCase().indexOf(q)>-1||(l.phone||"").indexOf(q)>-1;
+    }).sort(function(a,b){return String(b.expiresAt).localeCompare(String(a.expiresAt));});
+    $("lcount").textContent=list.length+" of "+LIC.licenses.length+" devices";
+    var head="<thead><tr><th>Phone</th><th>App ID</th><th>State</th><th>Expires</th><th>Days left</th><th>Actions</th></tr></thead>";
+    var body=list.length?"<tbody>"+list.slice(0,300).map(function(l){
+      var s=STATE[l.state]||[l.state,"n"];
+      return"<tr><td data-l=\"Phone\">"+esc(l.phone||"-")+"</td><td class=\"id\" data-l=\"App ID\">"+esc(l.appId)+"</td>"+
+        "<td data-l=\"State\"><span class=\"pill "+s[1]+"\">"+s[0]+"</span></td><td data-l=\"Expires\">"+day(l.expiresAt)+"</td>"+
+        "<td data-l=\"Days left\">"+l.daysLeft+"</td><td data-l=\"Actions\"><span class=\"acts\" style=\"margin:0;justify-content:flex-end\">"+
+        "<button class=\"btn ghost sm\" data-ext=\""+esc(l.appId)+"\" type=\"button\">Extend</button>"+
+        (l.blocked?"<button class=\"btn ghost sm\" data-unb=\""+esc(l.appId)+"\" type=\"button\">Unblock</button>":"<button class=\"btn bad sm\" data-blk=\""+esc(l.appId)+"\" type=\"button\">Block</button>")+
+        "</span></td></tr>";
+    }).join("")+"</tbody>":'<tbody><tr><td colspan="6" class="empty" data-l="">No devices match.</td></tr></tbody>';
+    $("lt").innerHTML=head+body;
+  }
+
+  function methodForm(m){
+    m=m||{type:"UPI"};
+    return'<label class="lab">Name (only you see this)</label><input class="mini" name="label" value="'+esc(m.label||"")+'" maxlength="60">'+
+      '<label class="lab">Type</label><select class="mini" name="type"><option value="UPI"'+(m.type==="UPI"?" selected":"")+'>UPI ID</option><option value="LINK"'+(m.type==="LINK"?" selected":"")+'>Payment link</option></select>'+
+      '<label class="lab">UPI ID (name@bank)</label><input class="mini" name="upiId" value="'+esc(m.upiId||"")+'" autocapitalize="off">'+
+      '<label class="lab">Payee name shown in UPI app</label><input class="mini" name="payeeName" value="'+esc(m.payeeName||"")+'" maxlength="60">'+
+      '<label class="lab">Payment link (https://...)</label><input class="mini" name="link" value="'+esc(m.link||"")+'" autocapitalize="off">';
+  }
+
+  function openMethod(m){
+    modal(m?"Edit payment method":"Add payment method",methodForm(m),"Save",async function(root){
+      var body={op:"methodSave",methodId:m?m.methodId:"",label:val(root,"label"),type:val(root,"type"),upiId:val(root,"upiId"),payeeName:val(root,"payeeName"),link:val(root,"link")};
+      await act(body);toast("Saved");await loadLic(true);
+    });
+  }
+
+  function openPlan(p){
+    modal(p?"Edit plan":"Add plan",
+      '<label class="lab">Name</label><input class="mini" name="name" value="'+esc(p?p.name:"")+'" maxlength="40">'+
+      '<label class="lab">Days</label><input class="mini" name="days" inputmode="numeric" value="'+esc(p?p.days:"")+'">'+
+      '<label class="lab">Price (₹)</label><input class="mini" name="price" inputmode="numeric" value="'+esc(p?p.price:"")+'">'+
+      '<label class="lab">Badge (optional, e.g. Best value)</label><input class="mini" name="badge" value="'+esc(p?p.badge:"")+'" maxlength="24">'+
+      '<label class="lab">Show to users</label><select class="mini" name="active"><option value="1"'+(!p||p.active?" selected":"")+'>Yes</option><option value="0"'+(p&&!p.active?" selected":"")+'>No</option></select>',
+      "Save",async function(root){
+        await act({op:"planSave",planId:p?p.planId:"",name:val(root,"name"),days:val(root,"days"),price:val(root,"price"),badge:val(root,"badge"),active:val(root,"active")==="1"});
+        toast("Saved");await loadLic(true);
+      });
+  }
+
+  function byId(list,key,id){return list.filter(function(x){return x[key]===id;})[0];}
+
+  function wireLic(){
+    document.getElementById("view-licences").addEventListener("click",function(e){
+      var t=e.target.closest("button");if(!t)return;
+      var d=t.dataset;
+      if(d.approve){
+        var r=byId(LIC.requests,"requestId",d.approve);
+        modal("Approve this payment?","<p>"+esc(r.name)+" paid "+money(r.amount)+" ("+esc(r.planName)+", "+r.days+" days). Please check UTR <b>"+esc(r.utr)+"</b> in your bank / UPI app first.</p>","Approve",function(){return act({op:"approve",requestId:d.approve}).then(function(){toast("Approved");return loadLic(true);});});
+      }else if(d.reject){
+        modal("Reject this request?",'<p>The person is not charged anything by us. They can send new details.</p><label class="lab">Note (optional)</label><input class="mini" name="note" maxlength="200">',"Reject",function(root){return act({op:"reject",requestId:d.reject,note:val(root,"note")}).then(function(){toast("Rejected");return loadLic(true);});},true);
+      }else if(d.setactive){
+        var m=byId(LIC.methods,"methodId",d.setactive),cur=LIC.methods.filter(function(x){return x.active;})[0];
+        modal("Make this the active method?","<p>New payments will go to <b>"+esc(m.label)+"</b> ("+esc(m.upiId||m.link)+")"+(cur?" instead of <b>"+esc(cur.label)+"</b>":"")+". Requests already sent keep the method that was shown to the payer. This change is saved in the log.</p>","Yes, set as active",function(){return act({op:"methodSetActive",methodId:d.setactive}).then(function(){toast("Active method changed");return loadLic(true);});});
+      }else if(d.editm){openMethod(byId(LIC.methods,"methodId",d.editm));}
+      else if(d.hidem){run({op:"methodHide",methodId:d.hidem,hidden:d.h==="1"},d.h==="1"?"Hidden":"Shown");}
+      else if(d.rmm){
+        var rm=byId(LIC.methods,"methodId",d.rmm);
+        modal("Remove this method?","<p>"+esc(rm.label)+" will be deleted. If it has payments on record, hide it instead.</p>","Remove",function(){return act({op:"methodRemove",methodId:d.rmm}).then(function(){toast("Removed");return loadLic(true);});},true);
+      }else if(d.editp){openPlan(byId(LIC.plans,"planId",d.editp));}
+      else if(d.ext){
+        modal("Extend access",'<p>Add free days to this device.</p><label class="lab">Days</label><input class="mini" name="days" inputmode="numeric" value="30">',"Extend",function(root){return act({op:"extend",appId:d.ext,days:val(root,"days")}).then(function(){toast("Extended");return loadLic(true);});});
+      }else if(d.blk){
+        modal("Block this device?","<p>The owner will see the renewal screen and the cards will show as inactive after the grace period.</p>","Block",function(){return act({op:"block",appId:d.blk}).then(function(){toast("Blocked");return loadLic(true);});},true);
+      }else if(d.unb){run({op:"unblock",appId:d.unb},"Unblocked");}
+    });
+    $("addMethod").onclick=function(){openMethod(null);};
+    $("addPlan").onclick=function(){openPlan(null);};
+    $("saveSettings").onclick=function(){
+      run({op:"settingsSave",settings:{whatsapp:$("sWa").value,supportText:$("sSup").value,trialDays:$("sTrial").value,graceDays:$("sGrace").value,reminderDays:$("sRem").value}},"Settings saved");
+    };
+    $("lq").addEventListener("input",function(){if(LIC)renderSubs();});
+    $("lst").addEventListener("change",function(){if(LIC)renderSubs();});
+  }
+
+  /* ---------- payments tab ---------- */
+  var payShown=[];
+  function payKey(p){return p.upiId||"(unknown)";}
+
+  function renderPay(){
+    var all=LIC.payments||[];
+    var total=all.reduce(function(a,p){return a+p.amount;},0);
+    var month=new Date().toISOString().slice(0,7);
+    var mt=all.filter(function(p){return String(p.approvedAt).slice(0,7)===month;}).reduce(function(a,p){return a+p.amount;},0);
+    var ids={};all.forEach(function(p){ids[payKey(p)]=1;});
+    $("payKpis").innerHTML=
+      kpi(all.length,"Approved payments","card","#7c8cff")+
+      kpi(money(total),"Total received","install","#2dd4a7")+
+      kpi(money(mt),"This month","pulse","#ffc24a")+
+      kpi(Object.keys(ids).length,"UPI IDs used","share","#b06bff");
+
+    var by={};
+    all.forEach(function(p){var k=payKey(p);by[k]=by[k]||{n:0,t:0,last:""};by[k].n++;by[k].t+=p.amount;if(p.approvedAt>by[k].last)by[k].last=p.approvedAt;});
+    var keys=Object.keys(by).sort(function(a,b){return by[b].t-by[a].t;});
+    $("pst").innerHTML="<thead><tr><th>UPI ID / link</th><th class=\"num\">Payments</th><th class=\"num\">Total</th><th>Last payment</th></tr></thead>"+
+      (keys.length?"<tbody>"+keys.map(function(k){return"<tr><td data-l=\"UPI ID\">"+esc(k)+"</td><td class=\"num\" data-l=\"Payments\">"+by[k].n+"</td><td class=\"num\" data-l=\"Total\">"+money(by[k].t)+"</td><td data-l=\"Last payment\">"+day(by[k].last)+"</td></tr>";}).join("")+"</tbody>":'<tbody><tr><td colspan="4" class="empty" data-l="">No payments yet.</td></tr></tbody>');
+
+    var sel=$("pfm"),cur=sel.value;
+    sel.innerHTML='<option value="">All UPI IDs / links</option>'+Object.keys(ids).map(function(k){return'<option value="'+esc(k)+'">'+esc(k)+"</option>";}).join("");
+    sel.value=cur;
+    renderPayTable();
+  }
+
+  function renderPayTable(){
+    var m=$("pfm").value,from=$("pfrom").value,to=$("pto").value;
+    var list=(LIC.payments||[]).filter(function(p){
+      if(m&&payKey(p)!==m)return false;
+      var d=String(p.approvedAt).slice(0,10);
+      if(from&&d<from)return false;
+      if(to&&d>to)return false;
+      return true;
+    });
+    payShown=list;
+    var total=list.reduce(function(a,p){return a+p.amount;},0);
+    $("pcount").textContent=list.length+" payments · "+money(total);
+    $("pt").innerHTML="<thead><tr><th>Date</th><th>Name</th><th>Phone</th><th>Plan</th><th class=\"num\">Amount</th><th>UTR</th><th>Paid to</th><th>Valid until</th></tr></thead>"+
+      (list.length?"<tbody>"+list.map(function(p){
+        return"<tr><td data-l=\"Date\">"+when(p.approvedAt)+"</td><td data-l=\"Name\">"+esc(p.name)+"</td><td data-l=\"Phone\">"+esc(p.phone)+"</td><td data-l=\"Plan\">"+esc(p.planName)+"</td><td class=\"num\" data-l=\"Amount\">"+money(p.amount)+"</td><td class=\"id\" data-l=\"UTR\">"+esc(p.utr)+"</td><td data-l=\"Paid to\">"+esc(p.upiId||"-")+"</td><td data-l=\"Valid until\">"+day(p.newExpiry)+"</td></tr>";
+      }).join("")+"</tbody>":'<tbody><tr><td colspan="8" class="empty" data-l="">No payments match.</td></tr></tbody>');
+  }
+
+  function payCsv(){
+    var cols=[["approvedAt","Date"],["name","Name"],["phone","Phone"],["planName","Plan"],["amount","Amount"],["utr","UTR"],["upiId","Paid to"],["newExpiry","Valid until"]];
+    var out=[cols.map(function(c){return c[1];}).join(",")];
+    payShown.forEach(function(p){out.push(cols.map(function(c){return'"'+String(p[c[0]]==null?"":p[c[0]]).replace(/"/g,'""')+'"';}).join(","));});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([out.join("\n")],{type:"text/csv"}));
+    a.download="digicard-payments.csv";a.click();
+  }
+  ["pfm","pfrom","pto"].forEach(function(i){$(i).addEventListener("change",function(){if(LIC)renderPayTable();});});
+  $("pcsv").addEventListener("click",payCsv);
+  wireLic();
+
   /* ---------- tabs ---------- */
   async function showTab(name,quiet){
-    if(name!=="users")name="overview";
+    if(["users","licences","payments"].indexOf(name)<0)name="overview";
     document.querySelectorAll(".tab").forEach(function(b){b.classList.toggle("on",b.dataset.tab===name);});
-    $("view-overview").classList.toggle("hidden",name!=="overview");
-    $("view-users").classList.toggle("hidden",name!=="users");
+    ["overview","users","licences","payments"].forEach(function(v){$("view-"+v).classList.toggle("hidden",name!==v);});
+    if((name==="licences"||name==="payments")&&!licLoaded)loadLic(false);
     if(!quiet)history.replaceState(null,"","#"+name);
 
     if(name==="users"&&!usersLoaded){
@@ -398,6 +753,7 @@ html,body{overflow-x:hidden}
     try{
       renderOverview(await api("admin"));
       usersLoaded=false;
+      if(licLoaded)loadLic(true);
       if(!$("view-users").classList.contains("hidden"))showTab("users",true);
     }catch(e){}
   });

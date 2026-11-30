@@ -63,6 +63,14 @@ function doGet(e){
       return json_(getStats_(p.appId));
     }
 
+    if(action==="license"){
+      return json_(getLicense_(p.appId));
+    }
+
+    if(action==="adminlicense"){
+      return json_(getAdminLicense_(p.key));
+    }
+
     if(action==="health"){
       return json_({
         success:true,
@@ -74,7 +82,7 @@ function doGet(e){
     return json_({
       success:true,
       message:"Digital Visiting Card API",
-      actions:["submit","card","company","ownedCards","favourite","status","delete","track","stats","admin","adminusers","health"]
+      actions:["submit","card","company","ownedCards","favourite","status","delete","track","stats","license","adminlicense","admin","adminusers","health"]
     });
   }catch(err){
     return json_({
@@ -96,9 +104,14 @@ function doPost(e){
     if(action==="track")return json_(trackEvent_(body));
     if(action==="favourite")return json_(updateOwnerField_(body,"isFavourite"));
     if(action==="status")return json_(updateOwnerField_(body,"status"));
+    if(action==="payrequest")return json_(submitPayRequest_(body));
+    if(action==="adminlicact")return json_(adminLicenseAction_(body));
 
     return json_({success:false,error:"Unsupported action."});
   }catch(err){
+    if(err&&err.licenseRequired){
+      return json_({success:false,status:402,licenseRequired:true,error:safeError_(err)});
+    }
     return json_({
       success:false,
       error:safeError_(err)
@@ -120,6 +133,8 @@ function submitCard_(p){
   const guid=Utilities.getUuid();
   const createdAt=new Date().toISOString();
   const appId=clean_(p.appId);
+
+  lic_requireOwner_(appId);
 
   const logoUrl=handleImage_(p.logoImage,"logo",guid);
   const photoUrl=handleImage_(p.photoImage,"photo",guid);
@@ -185,6 +200,10 @@ function submitCard_(p){
   invalidateOwnedCache_(appId);
   invalidateCompanyMap_();
 
+  /* first card links the phone number to the licence (limits repeat free trials) */
+  lic_linkPhone_(appId,p.phone);
+  try{CacheService.getScriptCache().put("lic:own:"+guid,appId,21600);}catch(e){}
+
   /* the cached record carries the company description, so reading a card
      never has to touch the CompanyMaster sheet again */
   record.companyDescription=company?clean_(company.description):"";
@@ -223,6 +242,8 @@ function updateCard_(p){
   if(!guid){
     throw new Error("Card ID is required.");
   }
+
+  lic_requireOwner_(appId);
 
   /* refuse early, before anything is uploaded to Drive */
   if(!getOwnedGuidSet_(appId)[guid]){
@@ -357,6 +378,9 @@ function getCard_(guid){
       error:"GUID is required."
     };
   }
+
+  const gate=lic_cardGate_(guid);
+  if(gate)return gate;
 
   const cache=CacheService.getScriptCache();
   const cached=cache.get("card:"+guid);

@@ -151,6 +151,12 @@ async function openCard(guid){
 
     $("app").classList.remove("switching");
 
+    if(/currently inactive/i.test(error.message||"")){
+      DVC.cacheRemove("card:"+guid);
+      showError(error.message);
+      return;
+    }
+
     if(/removed by its owner/i.test(error.message||"")){
       DVC.savedCards.remove(guid);
       DVC.cacheRemove("card:"+guid);
@@ -1452,6 +1458,7 @@ function showError(
 ){
   $("app").className=
     "error-page";
+  const inactive=/currently inactive/i.test(message||"");
   $("app").innerHTML=`
     <div class="error-box">
       <a
@@ -1461,12 +1468,13 @@ function showError(
         ⌂ Home
       </a>
       <h1>
-        Unable to load card
+        ${inactive?"This card is currently inactive":"Unable to load card"}
       </h1>
       <p>
         ${escapeHtml(
-          message||
-          "Something went wrong."
+          inactive?
+          "The owner's subscription has paused this card for now. Please check back later or contact the owner directly.":
+          (message||"Something went wrong.")
         )}
       </p>
     </div>
@@ -1764,7 +1772,7 @@ function refreshEditButton(){
     owned=Array.isArray(list)&&list.some(card=>card.guid===currentCard.guid);
   }
 
-  button.classList.toggle("hidden",!owned);
+  button.classList.toggle("hidden",!owned||(window.DVCL?!DVCL.ownerOk():false));
 
   const del=$("deleteCard");
 
@@ -1813,3 +1821,9 @@ async function refreshStats(owned){
     box.classList.remove("hidden");
   }catch(e){}
 }
+
+
+/* when the licence status arrives, show or hide Edit for the owner */
+window.addEventListener("dvc-license",function(){
+  try{refreshEditButton();}catch(e){}
+});
