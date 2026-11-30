@@ -147,10 +147,23 @@
   }
 
   /* ---------- renewal sheet ---------- */
-  function closeSheet(){
+  /* the phone's Back button closes the open sheet (see DVC.pushLayer in common.js) */
+  var layerId=0;
+  function ensureLayer(){
+    if(layerId||!window.DVC||!DVC.pushLayer)return;
+    layerId=DVC.pushLayer(function(){layerId=0;closeSheet(true);});
+  }
+
+  /* swap=true only replaces what is on screen; anything else closes the sheet */
+  function closeSheet(swap){
     if(pollTimer){clearInterval(pollTimer);pollTimer=0;}
     if(overlay){overlay.remove();overlay=null;}
     document.documentElement.style.overflow="";
+    if(swap!==true&&layerId){
+      var id=layerId;
+      layerId=0;
+      DVC.popLayer(id);
+    }
   }
 
   function waLink(text){
@@ -170,7 +183,7 @@
   function openSheet(dismissible){
     if(!data)return;
     addStyles();
-    closeSheet();
+    closeSheet(true);
     var s=stateOf(data);
     overlayState=s;
     var expired=(s==="grace"||s==="expired"||s==="blocked");
@@ -224,6 +237,7 @@
       "</div>";
     document.body.appendChild(overlay);
     document.documentElement.style.overflow="hidden";
+    if(dismissible)ensureLayer();
 
     overlay.addEventListener("click",function(e){
       var pb=e.target.closest&&e.target.closest(".dvcl-plan");
@@ -396,7 +410,7 @@
   function openDetails(){
     if(!data)return;
     addStyles();
-    closeSheet();
+    closeSheet(true);
     var s=stateOf(data),ok=(s==="trial"||s==="active");
     var seg=currentSegment();
     var d=daysLeft(data);
@@ -452,6 +466,7 @@
       "<div class=\"dvcl-small\">Device ID "+esc(id.slice(0,8))+" · <u id=\"dvclCopyId\">Copy</u></div></div>";
     document.body.appendChild(overlay);
     document.documentElement.style.overflow="hidden";
+    ensureLayer();
 
     overlay.addEventListener("click",function(e){if(e.target===overlay)closeSheet();});
     $("#dvclDone",overlay).onclick=closeSheet;

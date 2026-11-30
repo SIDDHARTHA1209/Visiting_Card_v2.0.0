@@ -48,6 +48,11 @@ document.addEventListener("DOMContentLoaded",function(){
 
 	setupImage("photo","photoPreview","photoMeta");
 	setupImage("logo","logoPreview","logoMeta");
+
+	if($("photoAdjustButton")){
+		$("photoAdjustButton").addEventListener("click",adjustPhoto);
+		new MutationObserver(syncAdjustButton).observe($("photoPreview"),{attributes:true,attributeFilter:["class"]});
+	}
 	setupInstallPrompt();
 
 	$("photoAddButton").addEventListener("click",()=>{
@@ -113,10 +118,22 @@ function setupPreview(){
 
 	if(!tile||!modal||!frame)return;
 
-	function close(){
+	let layerId=0;
+
+	/* fromBack = the phone's Back button already went back one step */
+	function close(fromBack){
 		modal.classList.add("hidden");
 		document.body.style.overflow="";
-		frame.removeAttribute("src");
+
+		/* replace() keeps the preview out of the browser history */
+		try{frame.contentWindow.location.replace("about:blank");}catch(e){frame.removeAttribute("src");}
+
+		if(fromBack!==true&&layerId){
+			const id=layerId;
+			layerId=0;
+			DVC.popLayer(id);
+		}
+
 		tile.focus();
 	}
 
@@ -128,13 +145,24 @@ function setupPreview(){
 			return;
 		}
 
-		frame.src="../card/index.html?preview=1&t="+Date.now();
+		const url="../card/index.html?preview=1&t="+Date.now();
+
+		try{frame.contentWindow.location.replace(url);}catch(e){frame.src=url;}
+
 		modal.classList.remove("hidden");
 		document.body.style.overflow="hidden";
+
+		if(!layerId&&DVC.pushLayer){
+			layerId=DVC.pushLayer(()=>{
+				layerId=0;
+				close(true);
+			});
+		}
+
 		$("previewClose").focus();
 	});
 
-	$("previewClose").addEventListener("click",close);
+	$("previewClose").addEventListener("click",()=>close());
 
 	modal.addEventListener("click",event=>{
 		if(event.target===modal)close();
@@ -236,11 +264,61 @@ function showIOSInstallInstructions(){
 	);
 }
 
+/* the photo the person picked, kept so it can be adjusted again */
+let photoSource=null;
+
+function applyPhotoResult(canvas,fileName){
+	const result=encodeCanvas(canvas,fileName);
+
+	$("photo").dataset.payload=JSON.stringify(result);
+	$("photoPreview").src=result.data;
+	$("photoPreview").classList.remove("hidden");
+	$("photoMeta").textContent=
+		`${fileName} • ${formatBytes(result.bytes)} after compression`;
+
+	saveDraft();
+}
+
+function adjustPhoto(){
+	if(!photoSource||!window.DVCCrop)return;
+
+	DVCCrop.open(photoSource.bitmap,{
+		onDone(canvas){
+			applyPhotoResult(canvas,photoSource.name);
+		}
+	});
+}
+
 function setupImage(inputId,previewId,metaId){
 	$(inputId).addEventListener("change",async function(){
 		const file=this.files[0];
 
 		if(!file)return;
+
+		/* profile photo: let the person move and zoom it first */
+		if(inputId==="photo"&&window.DVCCrop){
+			try{
+				if(!file.type.startsWith("image/")){
+					throw new Error("Please select an image file.");
+				}
+
+				const bitmap=await createImageBitmap(file);
+
+				DVCCrop.open(bitmap,{
+					onDone:canvas=>{
+						photoSource={bitmap:bitmap,name:file.name};
+						applyPhotoResult(canvas,file.name);
+						syncAdjustButton();
+					},
+					onCancel:()=>{}
+				});
+			}catch(err){
+				notify(err.message||"Could not open this image.",true);
+			}
+
+			this.value="";
+			return;
+		}
 
 		try{
 			const result=await processImage(file);
@@ -298,6 +376,10 @@ async function processImage(file){
 			canvas.height
 		);
 
+	return encodeCanvas(canvas,file.name);
+}
+
+function encodeCanvas(canvas,name){
 	let quality=CONFIG.MAX_IMAGE_QUALITY;
 	let data=canvas.toDataURL("image/jpeg",quality);
 
@@ -310,11 +392,25 @@ async function processImage(file){
 	}
 
 	return{
-		name:file.name,
+		name:name,
 		type:"image/jpeg",
 		data:data,
 		bytes:Math.ceil(data.length*.75)
 	};
+}
+
+/* "Adjust photo" is shown only while a freshly chosen photo is on screen */
+function syncAdjustButton(){
+	const btn=$("photoAdjustButton");
+	const preview=$("photoPreview");
+
+	if(!btn||!preview)return;
+
+	if(preview.classList.contains("hidden")){
+		photoSource=null;
+	}
+
+	btn.classList.toggle("hidden",!photoSource);
 }
 
 function formatBytes(bytes){

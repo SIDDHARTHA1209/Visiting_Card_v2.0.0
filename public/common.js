@@ -581,3 +581,94 @@ var DVC=(function(){
     track:track
   };
 })();
+
+/*
+  Back button support (added v3.6.0)
+
+  DVC.pushLayer(closeFn)  -> call when a popup / sheet opens. The phone's Back
+                             button then closes that popup (calls closeFn)
+                             instead of leaving the page.
+  DVC.popLayer(id)        -> call when the popup is closed by its own button.
+  DVC.exitGuard(logoSrc)  -> home page only: first Back shows "Press back again
+                             to exit", a second Back within 2.5 s really leaves.
+*/
+(function(){
+  var layers=[],seq=0,skip=0,guard=null;
+
+  DVC.pushLayer=function(closeFn){
+    var id=++seq;
+    layers.push({id:id,close:closeFn});
+    try{history.pushState({dvcLayer:id},"");}catch(e){}
+    return id;
+  };
+
+  DVC.popLayer=function(id){
+    var i=-1;
+    layers.forEach(function(l,n){if(l.id===id)i=n;});
+    if(i<0)return;
+    layers.splice(i,1);
+    if(history.state&&history.state.dvcLayer===id){
+      skip++;
+      history.back();
+    }
+  };
+
+  window.addEventListener("popstate",function(e){
+    if(skip>0){skip--;return;}
+    var l=layers.pop();
+    if(l){try{l.close();}catch(err){}return;}
+    if(guard&&e.state&&e.state.dvcHome)guard(e);
+  });
+
+  DVC.exitGuard=function(logoSrc){
+    var standalone=false;
+    try{
+      standalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||
+        navigator.standalone===true||
+        (window.matchMedia&&matchMedia("(pointer: coarse)").matches);
+    }catch(e){}
+    if(!standalone)return;
+
+    var armed=0,timer=0,box=null;
+
+    function toast(){
+      if(!box){
+        box=document.createElement("div");
+        box.setAttribute("role","status");
+        box.style.cssText="position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:9800;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border-radius:999px;background:rgba(36,38,44,.96);color:#e8eaed;font:600 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.45);opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap";
+        box.innerHTML='<img alt="" src="'+logoSrc+'" style="width:26px;height:26px;border-radius:7px"><span>Press back again to exit</span>';
+        document.body.appendChild(box);
+      }
+      box.style.opacity="1";
+      clearTimeout(timer);
+      timer=setTimeout(function(){
+        armed=0;
+        if(box)box.style.opacity="0";
+      },2500);
+    }
+
+    try{
+      var st=history.state||{};
+      if(st.dvcGuard){
+        /* came back to the page: the guard entry is already on top, keep it */
+      }else if(st.dvcHome){
+        history.pushState({dvcGuard:1},"");
+      }else{
+        history.replaceState({dvcHome:1},"");
+        history.pushState({dvcGuard:1},"");
+      }
+    }catch(e){return;}
+
+    guard=function(){
+      if(armed){
+        /* second press: really leave */
+        guard=null;
+        history.back();
+        return;
+      }
+      armed=1;
+      toast();
+      try{history.pushState({dvcGuard:1},"");}catch(e){}
+    };
+  };
+})();
