@@ -210,7 +210,10 @@ function lic_invalidate_(appId){
   const cache=CacheService.getScriptCache();
   cache.remove("lic:settings");
   cache.remove("lic:pub");
-  if(appId)cache.remove("lic:st:"+appId);
+  if(appId){
+    cache.remove("lic:st:"+appId);
+    cache.remove("lic:hist:"+appId);
+  }
 }
 
 /* ---------- licence state ---------- */
@@ -298,6 +301,8 @@ function lic_status_(appId,create){
 
 /* owner check used before create / edit. Throws a 402-style error. */
 function lic_requireOwner_(appId){
+  /* licensing is optional: until setupLicenseSheets() has been run, nothing is blocked */
+  if(!PropertiesService.getScriptProperties().getProperty(LIC.PROP_ID))return;
   const st=lic_status_(appId,true);
   if(!st.ownerOk){
     const err=new Error("Your free access has ended. Please renew to keep creating and editing cards.");
@@ -308,6 +313,7 @@ function lic_requireOwner_(appId){
 
 /* link the phone number to a licence (called when a card is created) */
 function lic_linkPhone_(appId,phone){
+  if(!PropertiesService.getScriptProperties().getProperty(LIC.PROP_ID))return;
   appId=clean_(appId);
   phone=lic_phone_(phone);
   if(!appId||!phone)return;
@@ -397,15 +403,44 @@ function getLicense_(appId){
     cache.put(pkey,String(pending),LIC.CACHE_SECONDS);
   }
 
+  let mine=cache.get("lic:hist:"+appId);
+  mine=mine?JSON.parse(mine):null;
+  if(!mine){
+    mine=lic_myHistory_(appId);
+    cache.put("lic:hist:"+appId,JSON.stringify(mine),LIC.CACHE_SECONDS);
+  }
+
   return{
     success:true,
     license:st,
+    startedAt:mine.startedAt,
+    payments:mine.payments,
+    history:mine.history,
     plans:pub.plans,
     method:pub.method,
     settings:pub.settings,
     pending:pending,
     serverTime:new Date().toISOString()
   };
+}
+
+/* this device's own payments and requests (shown in "My subscription") */
+function lic_myHistory_(appId){
+  const rec=lic_rows_(LIC.LICENSES).rows.filter(function(r){return r.appId===appId;})[0];
+  const payments=lic_rows_(LIC.PAYMENTS).rows
+    .filter(function(r){return r.appId===appId;})
+    .map(function(r){
+      const end=Date.parse(r.newExpiry)||0;
+      const days=lic_num_(r.days,0);
+      return{planName:r.planName,amount:lic_num_(r.amount,0),days:days,approvedAt:r.approvedAt,
+        startsAt:new Date(end-days*LIC.DAY).toISOString(),endsAt:r.newExpiry};
+    });
+  const history=lic_rows_(LIC.REQUESTS).rows
+    .filter(function(r){return r.appId===appId;})
+    .map(function(r){
+      return{planName:r.planName,amount:lic_num_(r.amount,0),status:r.status,createdAt:r.createdAt,utr:String(r.utr||"").slice(-4)};
+    }).reverse().slice(0,10);
+  return{startedAt:rec?rec.firstSeen:"",payments:payments,history:history};
 }
 
 function submitPayRequest_(p){
@@ -446,6 +481,7 @@ function submitPayRequest_(p){
     ]]);
 
     CacheService.getScriptCache().remove("lic:pend:"+appId);
+    CacheService.getScriptCache().remove("lic:hist:"+appId);
     return{success:true,requestId:requestId,pending:pending+1,_phone:phone};
   });
 
@@ -720,12 +756,18 @@ function lic_cardOwner_(guid){
 }
 
 /* returns null when the card may be shown, or a response when it is inactive */
-function lic_cardGate_(guid){
+function lic_cardGate_(guid,out){
+  if(!PropertiesService.getScriptProperties().getProperty(LIC.PROP_ID))return null;
   let appId="";
   try{
     appId=lic_cardOwner_(guid);
     if(!appId)return null;
     const st=lic_status_(appId,false);
+    /* grace period: the card is still shown, but with the plain white (blank) template */
+    if(out&&st.state==="grace"){
+      out.blank=true;
+      out.graceEndsAt=st.graceEndsAt||"";
+    }
     if(st.cardsVisible)return null;
   }catch(e){
     return null; /* never hide a card because the licence sheet had a hiccup */

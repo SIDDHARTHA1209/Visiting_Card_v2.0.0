@@ -927,3 +927,39 @@ body.preview-mode{padding:14px 12px 24px;background:#0f1420}
 .preview-face{position:relative;perspective:none;cursor:default}
 .preview-face .card-back{transform:none}
 .preview-note{margin:0;color:#aab3c8;font-size:12.5px;text-align:center;line-height:1.5}
+
+
+/* ===== Link-preview picture (api/og.js): only the card front, 1200 x 630 ===== */
+body.shot-mode{margin:0;padding:0;width:1200px;height:630px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0b1220,#14213a)}
+body.shot-mode>*:not(#app){display:none!important}
+body.shot-mode #app{width:1040px;margin:0;padding:0}
+body.shot-mode .card-stage{width:1040px;margin:0}
+
+/* grace period: notice to the owner above their plain white card */
+.blank-notice{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin:0 auto 14px;
+  max-width:560px;
+  padding:14px 16px;
+  border-radius:14px;
+  background:#fff7e0;
+  border:1px solid #f0d58a;
+  color:#4a3a05;
+  font-size:14px;
+  line-height:1.45;
+}
+.blank-notice strong{font-size:15px}
+.blank-notice button{
+  align-self:flex-start;
+  margin-top:4px;
+  padding:9px 16px;
+  border:0;
+  border-radius:10px;
+  background:#0a2342;
+  color:#fff;
+  font-weight:700;
+  font-size:14px;
+  cursor:pointer;
+}

@@ -8,6 +8,8 @@ let renderedJson="";
 let loadStarted=false;
 let activeGuid="";
 let switching=false;
+let blankMode=false;      /* grace period: plain white template */
+let blankGraceEnds="";
 let selectorSignature="";
 let fitObserver=null;
 let fitFrame=0;
@@ -35,6 +37,12 @@ async function loadCard(){
   /* opened inside the Create page's preview popup */
   if(new URLSearchParams(location.search).get("preview")){
     renderPreview();
+    return;
+  }
+
+  /* opened by the server to take the picture used in link previews (api/og.js) */
+  if(new URLSearchParams(location.search).get("shot")){
+    await renderShot(guidFromUrl());
     return;
   }
 
@@ -117,7 +125,10 @@ async function openCard(guid){
           );
         }
 
-        const json=JSON.stringify(data.record);
+        blankMode=!!data.blank;
+        blankGraceEnds=data.graceEndsAt||"";
+
+        const json=JSON.stringify(data.record)+(blankMode?"|blank":"");
 
         currentCard=data.record;
 
@@ -133,7 +144,10 @@ async function openCard(guid){
         if(json!==renderedJson){
           renderedJson=json;
           renderCard();
+          if(!blankMode)warmPreview(data.record);
         }
+
+        try{refreshEditButton();}catch(e){}
 
         refreshSaveButton();
 
@@ -360,6 +374,7 @@ function renderCard(){
       </a>
     </header>
     <section class="viewer-shell">
+      <div id="blankNotice" class="blank-notice hidden" role="status"></div>
       <p class="flip-hint">
         Tap the card to view the back side
       </p>
@@ -1489,6 +1504,8 @@ function showError(
 /* the card faces: the template chosen for the card decides how they look
    (classic = the original gold design, also used by cards made before templates) */
 function frontHtml(r,logo,photo){
+  if(blankMode&&window.DVCT)r=DVCT.blankOf(r);
+
   const emails=String(r.emails||"").split(",").map(x=>x.trim()).filter(Boolean);
 
   return window.DVCT&&!DVCT.isClassic(r)?
@@ -1497,6 +1514,8 @@ function frontHtml(r,logo,photo){
 }
 
 function backHtml(r,emails,website){
+  if(blankMode&&window.DVCT)r=DVCT.blankOf(r);
+
   const logo=driveImageUrl(r.logoUrl);
   const photo=driveImageUrl(r.photoUrl);
 
@@ -1681,6 +1700,77 @@ function renderPreview(){
   setupFit();
 }
 
+/* Link-preview picture: only the card front, on a 1200 x 630 canvas */
+async function renderShot(guid){
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+  document.body.classList.add("shot-mode");
+
+  try{
+    if(!guid)throw new Error("Missing card.");
+
+    const data=await DVC.get("?action=card&guid="+encodeURIComponent(guid),{retries:1,timeout:12000});
+
+    if(!data||!data.record)throw new Error("Card not found.");
+
+    const r=data.record;
+
+    blankMode=!!data.blank;
+    currentCard=r;
+
+    $("app").className="card-page shot-page";
+    $("app").innerHTML=
+      '<div id="cardStage" class="card-stage preview-face">'+
+      frontHtml(r,driveImageUrl(r.logoUrl),driveImageUrl(r.photoUrl))+
+      '</div>';
+
+    setupFit();
+
+    const pending=[...document.images].filter(i=>!i.complete).map(i=>new Promise(done=>{
+      i.onload=i.onerror=done;
+    }));
+
+    await Promise.race([Promise.all(pending),wait(7000)]);
+
+    if(document.fonts&&document.fonts.ready){
+      await Promise.race([document.fonts.ready,wait(4000)]);
+    }
+
+    fitAll();
+    await wait(700);
+    fitAll();
+    await wait(300);
+
+    window.__shotReady=true;
+  }catch(e){
+    console.warn("shot failed:",e&&e.message);
+    window.__shotFailed=true;
+  }
+}
+
+/*
+  Owners: ask the server to make the link-preview picture in the background,
+  so it is already cached when the card is first shared on WhatsApp.
+*/
+function warmPreview(r){
+  try{
+    if(!r||!r.guid)return;
+    if(/github\.io$|^localhost$|^127\./.test(location.hostname))return;
+    if(!DVC.storedCards.get(r.guid))return;
+
+    const v=r.updatedAt||r.createdAt||"1";
+    const key="dvc:warm:"+r.guid;
+
+    if(localStorage.getItem(key)===v)return;
+
+    localStorage.setItem(key,v);
+
+    const img=new Image();
+
+    img.src=location.origin+"/api/og?guid="+encodeURIComponent(r.guid)+"&v="+encodeURIComponent(v);
+  }catch(e){}
+}
+
 function fitAll(){
   const stages=[...document.querySelectorAll(".card-stage")];
 
@@ -1774,6 +1864,8 @@ function refreshEditButton(){
 
   button.classList.toggle("hidden",!owned||(window.DVCL?!DVCL.ownerOk():false));
 
+  showBlankNotice(owned);
+
   const del=$("deleteCard");
 
   if(del)del.classList.toggle("hidden",!owned);
@@ -1823,7 +1915,50 @@ async function refreshStats(owned){
 }
 
 
+/* Owner only: tell them why their card looks plain, and how to get the design back */
+function showBlankNotice(owned){
+  const box=$("blankNotice");
+
+  if(!box)return;
+
+  if(!blankMode||!owned){
+    box.classList.add("hidden");
+    return;
+  }
+
+  let when="";
+  const end=Date.parse(blankGraceEnds);
+
+  if(end){
+    const days=Math.max(0,Math.ceil((end-Date.now())/86400000));
+    when=days>0?
+      " After "+days+" day"+(days===1?"":"s")+", the card will stop being shown to others.":
+      " The card will stop being shown to others very soon.";
+  }
+
+  box.innerHTML=
+    '<strong>Your card is shown in a plain white design</strong>'+
+    '<span>Your subscription has ended, so for now everyone who opens this card sees it without its template. '+
+    'Your details are unchanged. Renew to bring your design back; until then you cannot change the template or create new cards.'+when+'</span>'+
+    '<button type="button" id="blankRenew">Renew subscription</button>';
+
+  box.classList.remove("hidden");
+
+  $("blankRenew").onclick=function(){
+    if(window.DVCL&&DVCL.open)DVCL.open();
+  };
+}
+
 /* when the licence status arrives, show or hide Edit for the owner */
 window.addEventListener("dvc-license",function(){
-  try{refreshEditButton();}catch(e){}
+  try{
+    /* renewed while the plain card is on screen: load it again to get its design back */
+    if(blankMode&&window.DVCL&&DVCL.ownerOk()&&activeGuid&&!switching){
+      renderedJson="";
+      DVC.cacheRemove("card:"+activeGuid);
+      openCard(activeGuid);
+    }
+
+    refreshEditButton();
+  }catch(e){}
 });

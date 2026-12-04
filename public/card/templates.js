@@ -288,7 +288,40 @@ const T=(style,inner)=>`<div class="fit-box" style="position:absolute;${S(style.
       "card-back");
   }
 
+  /* =======================================================
+     PLAIN (blank): plain white card shown while a subscription is in its grace period.
+     Not in the template list, so it can never be chosen. Same details, no design.
+     ======================================================= */
+
+  function plainFront(c){
+    const r=c.r;
+    const ct=contacts(c).map(x=>`<div>${x.t}</div>`).join("");
+    return root(c,"tpl-plain","",
+      photoBox(c,"left:40;top:32;width:92;height:92;border-radius:50%;border:2 solid #cfcfcf;background:#efefef")+
+      (ct?T("right:36;top:34;width:330;height:76;text-align:right;font-family:Inter,system-ui,sans-serif;font-size:14;line-height:1.55;font-weight:500;color:#444;white-space:nowrap",ct):"")+
+      logoBox(c,"left:303;top:112;width:74;height:74;border-radius:50%;background:#efefef;color:#333;font-size:30;font-weight:700")+
+      T("left:30;right:30;top:198;height:62;text-align:center;font-size:46;font-weight:700;letter-spacing:-0.01em;line-height:1.1;display:flex;align-items:center;justify-content:center",`<span>${esc(r.name||"Your Name")}</span>`)+
+      (r.title?T("left:60;right:60;top:262;height:26;text-align:center;font-size:17;color:#555;line-height:1.3",esc(r.title)):"")+
+      A("left:270;top:300;width:140;height:2;background:#cfcfcf")+
+      (r.instituteName?T("left:50;right:50;top:310;height:30;text-align:center;font-size:19;font-weight:700;letter-spacing:0.04em;line-height:1.3",esc(r.instituteName)):"")+
+      (r.address?T("left:60;right:60;top:342;height:34;text-align:center;font-family:Inter,system-ui,sans-serif;font-size:13;color:#555;line-height:1.35",esc(r.address)):""),
+      "card-front");
+  }
+
+  function plainBack(c){
+    const r=c.r;
+    return root(c,"tpl-plain","",
+      logoBox(c,"left:121;top:60;width:96;height:96;border-radius:50%;background:#efefef;color:#333;font-size:38;font-weight:700")+
+      (r.instituteName?T("left:24;width:290;top:176;height:100;text-align:center;font-size:21;font-weight:700;line-height:1.25",esc(r.instituteName)):"")+
+      (r.address?T("left:44;width:250;top:284;height:60;text-align:center;font-family:Inter,system-ui,sans-serif;font-size:12;color:#555;line-height:1.4",esc(r.address)):"")+
+      A("left:339;top:48;bottom:48;width:2;background:#cfcfcf")+
+      qrBox("left:411;top:82;width:190;height:190;background:#fff;padding:12")+
+      T("left:340;width:332;top:296;height:22;text-align:center;font-family:Inter,system-ui,sans-serif;font-size:12;font-weight:800;letter-spacing:0.18em;color:#333","SCAN TO VIEW CARD"),
+      "card-back");
+  }
+
   const faces={
+    plain:{front:plainFront,back:plainBack},
     academic:{front:academicFront,back:academicBack},
     orange:{front:orangeFront,back:orangeBack},
     fold:{front:foldFront,back:foldBack},
@@ -350,6 +383,8 @@ const T=(style,inner)=>`<div class="fit-box" style="position:absolute;${S(style.
     darker,
     front:c=>render("front",c),
     back:c=>render("back",c),
-    isClassic:r=>!faces[(r&&r.template)||""]
+    isClassic:r=>!faces[(r&&r.template)||""],
+    /* the same card details with the plain white design (grace period) */
+    blankOf:r=>Object.assign({},r,{template:"plain",accent:"#9a9a9a"})
   };
 })();

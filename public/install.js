@@ -8,6 +8,9 @@
 (function () {
 	"use strict";
 
+	/* the link-preview screenshot taken by the server must not count as an install or an open */
+	if (/[?&]shot=1/.test(location.search)) return;
+
 	var script = document.currentScript;
 	var ROOT = new URL("./", script ? script.src : location.href);
 

@@ -1,0 +1,12 @@
+{
+  "outputDirectory": "public",
+  "routes": [
+    { "src": "^/card$", "status": 308, "headers": { "Location": "/card/" } },
+    { "src": "^/card/$", "dest": "/api/card" },
+    { "handle": "filesystem" }
+  ],
+  "functions": {
+    "api/card.js": { "maxDuration": 10, "includeFiles": "public/card/index.html" },
+    "api/og.js": { "maxDuration": 30, "includeFiles": "node_modules/@sparticuz/chromium/bin/**" }
+  }
+}

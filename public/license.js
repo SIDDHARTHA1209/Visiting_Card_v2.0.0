@@ -517,6 +517,9 @@
   }
 
   function start(){
+    /* the link-preview screenshot taken by the server must not start a trial */
+    if(/[?&]shot=1/.test(location.search))return;
+
     var c=readCache();
     if(c){data=c;apply();}
     refresh(false);

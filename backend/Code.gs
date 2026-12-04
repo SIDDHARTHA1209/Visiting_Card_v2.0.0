@@ -18,8 +18,22 @@ const CONFIG={
 
 const HEADERS=[
   "guid","name","title","instituteName","tagline","address","website","phone",
-  "whatsapp","emails","logoUrl","photoUrl","locationLink","customLinks","createdAt"
+  "whatsapp","emails","logoUrl","photoUrl","locationLink","customLinks","createdAt",
+  "template","accent"
 ];
+
+/* card designs that exist in the app (public/card/templates.js) */
+const TEMPLATE_IDS=["classic","academic","orange","fold","midnight"];
+
+function normalizeTemplate_(value){
+  const id=clean_(value).toLowerCase();
+  return TEMPLATE_IDS.indexOf(id)>=0?id:"classic";
+}
+
+function normalizeAccent_(value){
+  const v=clean_(value);
+  return /^#[0-9a-fA-F]{6}$/.test(v)?v.toLowerCase():"";
+}
 
 const COMPANY_HEADERS=[
   "companyId","companyName","tagline","address","website",
@@ -156,7 +170,9 @@ function submitCard_(p){
     photoUrl:photoUrl,
     locationLink:normalizeUrl_(p.locationLink),
     customLinks:JSON.stringify(customLinks),
-    createdAt:createdAt
+    createdAt:createdAt,
+    template:normalizeTemplate_(p.template),
+    accent:normalizeAccent_(p.accent)
   };
 
   const cardUrl=buildCardUrl_(guid);
@@ -329,7 +345,10 @@ function updateCard_(p){
       photoUrl:photoUrl,
       locationLink:normalizeUrl_(p.locationLink),
       customLinks:JSON.stringify(customLinks),
-      createdAt:existing.createdAt
+      createdAt:existing.createdAt,
+      /* the design cannot be changed after the card is created; the colour can */
+      template:normalizeTemplate_(existing.template),
+      accent:p.accent===undefined?normalizeAccent_(existing.accent):normalizeAccent_(p.accent)
     };
 
     ["phone","whatsapp"].forEach(function(header){
@@ -368,7 +387,26 @@ function updateCard_(p){
   };
 }
 
+/* the card, plus {blank:true} while the owner's subscription is in its grace period
+   (computed on every request, so the 6-hour card cache never keeps an old look) */
 function getCard_(guid){
+  guid=String(guid||"").trim();
+  const info={};
+  const gate=guid?lic_cardGate_(guid,info):null;
+
+  if(gate)return gate;
+
+  const res=getCardCore_(guid);
+
+  if(res&&res.success&&info.blank){
+    res.blank=true;
+    res.graceEndsAt=info.graceEndsAt;
+  }
+
+  return res;
+}
+
+function getCardCore_(guid){
   guid=String(guid||"").trim();
 
   if(!guid){
@@ -378,9 +416,6 @@ function getCard_(guid){
       error:"GUID is required."
     };
   }
-
-  const gate=lic_cardGate_(guid);
-  if(gate)return gate;
 
   const cache=CacheService.getScriptCache();
   const cached=cache.get("card:"+guid);
@@ -1001,9 +1036,19 @@ function getAdminUsers_(key){
     u.mode=String(dv[i][7]||"");
   }
 
+  /* the person's real name comes from their card, not the label they gave it */
+  const cardValues=getSheet_().getDataRange().getValues();
+  const cGuid=HEADERS.indexOf("guid");
+  const cName=HEADERS.indexOf("name");
+  const personByGuid={};
+
+  for(let i=1;i<cardValues.length;i++){
+    personByGuid[clean_(cardValues[i][cGuid])]=clean_(cardValues[i][cName]);
+  }
+
   const ov=getOwnerSheet_().getDataRange().getValues();
   const iApp=OWNER_HEADERS.indexOf("appId");
-  const iName=OWNER_HEADERS.indexOf("cardName");
+  const iGuid=OWNER_HEADERS.indexOf("guid");
   const iStatus=OWNER_HEADERS.indexOf("status");
 
   for(let i=1;i<ov.length;i++){
@@ -1015,7 +1060,7 @@ function getAdminUsers_(key){
 
     u.cards++;
 
-    if(!u.name)u.name=clean_(ov[i][iName]);
+    if(!u.name)u.name=personByGuid[clean_(ov[i][iGuid])]||"";
   }
 
   const list=Object.keys(users).map(function(k){return users[k];})
@@ -1273,9 +1318,22 @@ function ensureHeaders_(sheet,headers,cachePrefix){
       return String(value||"").trim()==="";
     });
 
+    /* a sheet made by an older version: the first columns are right and the
+       newest columns are still empty, so just write the missing header names */
+    let onlyNewColumnsMissing=!firstRowBlank;
+
+    for(let i=0;i<headers.length&&onlyNewColumnsMissing;i++){
+      const have=String(current[i]||"").trim();
+
+      if(have!==""&&have!==headers[i]){
+        onlyNewColumnsMissing=false;
+      }
+    }
+
     if(
       sheet.getLastRow()===0||
-      firstRowBlank
+      firstRowBlank||
+      onlyNewColumnsMissing
     ){
       range.setValues([headers]);
     }else{
