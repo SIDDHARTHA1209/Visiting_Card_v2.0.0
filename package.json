@@ -3,7 +3,7 @@
   "version": "3.8.0",
   "private": true,
   "description": "Static frontend in public/. The api/ folder only adds link previews on Vercel.",
-  "engines": { "node": "20.x" },
+  "engines": { "node": "24.x" },
   "dependencies": {
     "@sparticuz/chromium": "138.0.2",
     "puppeteer-core": "24.15.0"
