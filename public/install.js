@@ -106,6 +106,16 @@
 		boxShadow: "0 6px 18px rgba(0,0,0,0.35)"
 	});
 
+	/* keep the button off the map picker / sheets so it never covers their buttons */
+	try {
+		var st = document.createElement("style");
+		st.textContent =
+			"body:has(.location-map-container:not(.hidden)) #installApp," +
+			"body:has(.dvcl-sheet) #installApp," +
+			"body:has(.dvcs-sheet) #installApp{display:none !important}";
+		document.head.appendChild(st);
+	} catch (e) {}
+
 	function show() {
 		if (!isInstalled()) installBtn.style.display = "block";
 	}

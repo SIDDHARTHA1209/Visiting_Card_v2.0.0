@@ -963,3 +963,11 @@ body.shot-mode .card-stage{width:1040px;margin:0}
   font-size:14px;
   cursor:pointer;
 }
+
+/* iPhone / iPad: Safari zooms the whole page when a field smaller than 16px is focused,
+   and stays zoomed (page shifted, not filling the screen). 16px stops that. */
+@supports (-webkit-touch-callout:none){
+	input,select,textarea{font-size:16px !important}
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:clip}
+body{overflow-x:clip}

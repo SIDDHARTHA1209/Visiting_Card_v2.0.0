@@ -71,6 +71,9 @@ document.addEventListener("DOMContentLoaded",function(){
 
 	$("sameWhatsappButton").addEventListener("click",toggleSameWhatsapp);
 	$("phone").addEventListener("input",updateWhatsappFromPhone);
+	$("emails").addEventListener("input",()=>showEmailError(false));
+	$("emails").addEventListener("blur",()=>showEmailError(true));
+	$("locationLink").addEventListener("input",()=>{$("locationLink").dataset.device="";});
 	pickers.phone.onChange(()=>{
 		updateWhatsappFromPhone();
 		saveDraft();
@@ -538,6 +541,44 @@ function getLinks(){
 		.filter(x=>x.label||x.url);
 }
 
+/* Email check shown right under the field (not only when the card is created) */
+const EMAIL_RE=/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+
+function emailProblem(){
+	const parts=$("emails").value.split(",").map(x=>x.trim());
+
+	if(parts.every(x=>!x))return"";
+
+	for(const email of parts){
+		if(!email)return"Remove the extra comma, or add an email after it.";
+
+		if(!EMAIL_RE.test(email)){
+			return`"${email}" is not a valid email. Use the format name@example.com`;
+		}
+	}
+
+	return"";
+}
+
+function showEmailError(force){
+	const input=$("emails");
+	const box=$("emailsError");
+
+	if(!input||!box)return"";
+
+	/* while typing, wait until the user has typed an "@" or left the field */
+	const msg=emailProblem();
+	const typing=document.activeElement===input&&!force;
+	const show=msg&&(!typing||/@/.test(input.value)&&!/,\s*$/.test(input.value));
+
+	box.textContent=show?msg:"";
+	box.classList.toggle("hidden",!show);
+	input.classList.toggle("invalid",!!show);
+	input.setAttribute("aria-invalid",show?"true":"false");
+
+	return msg;
+}
+
 function validate(){
 	if(!$("name").value.trim()){
 		return"Full Name is required.";
@@ -586,15 +627,11 @@ function validate(){
 		}
 	}
 
-	const emails=$("emails").value
-		.split(",")
-		.map(x=>x.trim())
-		.filter(Boolean);
+	const emailMsg=showEmailError(true);
 
-	for(const email of emails){
-		if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-			return"One or more email addresses are invalid.";
-		}
+	if(emailMsg){
+		$("emails").focus();
+		return emailMsg;
 	}
 
 	return"";
@@ -791,6 +828,7 @@ async function detectLocation(){
 	function save(lat,lng){
 		$("locationLink").value=
 			`https://www.google.com/maps?q=${lat},${lng}`;
+		$("locationLink").dataset.device="1";   /* came from this device: no need for "Use my position" */
 
 		closeLocationMap();
 		saveDraft();
@@ -1038,6 +1076,7 @@ async function openLocationPicker(){
 	}
 
 	picker.box.classList.remove("hidden");
+	picker.deviceNow=$("locationLink").dataset.device==="1";
 
 	try{
 		await(GOOGLE_MAPS_KEY?loadGoogleMaps():loadLeaflet());
@@ -1050,6 +1089,11 @@ async function openLocationPicker(){
 
 	/* start where the user already is, else the network position, else India */
 	let start=[20.59,78.96],zoom=5;
+	/* the pin already is the device position: hide "Use my position" */
+	const myPosBtn=picker.box.querySelector("#pickMyPos");
+
+	if(myPosBtn)myPosBtn.classList.toggle("hidden",$("locationLink").dataset.device==="1");
+
 	const current=getMapQuery($("locationLink").value.trim()||"");
 	const m=/^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/.exec(current||"");
 
@@ -1080,6 +1124,9 @@ async function openLocationPicker(){
 			picker.map.on("click",e=>setPin(e.latlng));
 		}
 
+		/* tapping or dragging the pin elsewhere means it is no longer the device position */
+		picker.map.on&&picker.map.on("click",()=>{picker.deviceNow=false;});
+
 		picker.box.querySelector("#pickUse").addEventListener("click",()=>{
 			if(!picker.marker){
 				notify("Tap the map to place the pin first.",true);
@@ -1090,6 +1137,7 @@ async function openLocationPicker(){
 
 			$("locationLink").value=
 				`https://www.google.com/maps?q=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+			$("locationLink").dataset.device=picker.deviceNow?"1":"";
 
 			picker.box.classList.add("hidden");
 			$("locationStatus").textContent="Location set from the map. Tap View Location to check it.";
@@ -1105,6 +1153,8 @@ async function openLocationPicker(){
 
 					mapView(ll,17);
 					setPin(ll);
+					picker.deviceNow=true;
+					picker.box.querySelector("#pickMyPos").classList.add("hidden");
 				},
 				()=>notify("Device location is not available. Tap the map instead.",true),
 				{enableHighAccuracy:true,timeout:15100,maximumAge:0}

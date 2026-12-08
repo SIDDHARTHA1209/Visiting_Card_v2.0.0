@@ -544,7 +544,7 @@ function renderCard(){
         >
           <div class="modal-box">
             <h3>
-              More From ${escapeHtml(r.name||"Card Owner")}
+              Select link
             </h3>
             ${
               links.map(

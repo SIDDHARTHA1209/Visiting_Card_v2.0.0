@@ -1559,3 +1559,29 @@ input.invalid {
 	pointer-events:none;
 }
 .preview-tile.has-live .pv-art{display:none}
+
+/* iPhone / iPad: Safari zooms the whole page when a field smaller than 16px is focused,
+   and stays zoomed (page shifted, not filling the screen). 16px stops that. */
+@supports (-webkit-touch-callout:none){
+	input,select,textarea{font-size:16px !important}
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:clip}
+body{overflow-x:clip}
+
+.field-error{
+	display:block;
+	margin-top:6px;
+	color:#b42318;
+	font-size:13px;
+	font-weight:600;
+	line-height:1.4;
+}
+.field-error.hidden{display:none !important}
+
+/* the map footer must stay reachable on small screens */
+.location-modal{
+	max-height:calc(100dvh - 20px);
+	display:flex;
+	flex-direction:column;
+}
+.location-modal .location-map{flex:1 1 auto;min-height:220px}

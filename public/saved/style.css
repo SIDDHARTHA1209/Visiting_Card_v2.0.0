@@ -87,3 +87,11 @@ header p{margin-top:6px;color:#aaa}
   .cards.grid .actions .ico svg{width:19px;height:19px}
   .cards.grid .actions{flex-wrap:nowrap;gap:0;flex-wrap:wrap}
 }
+
+/* iPhone / iPad: Safari zooms the whole page when a field smaller than 16px is focused,
+   and stays zoomed (page shifted, not filling the screen). 16px stops that. */
+@supports (-webkit-touch-callout:none){
+	input,select,textarea{font-size:16px !important}
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:clip}
+body{overflow-x:clip}
