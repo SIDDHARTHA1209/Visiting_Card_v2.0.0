@@ -53,7 +53,7 @@ module.exports=async function handler(req,res){
 
     title=String(record.name).trim()+" | Digital Visiting Card";
     desc=String(record.title||record.instituteName||"Open this digital visiting card").trim();
-    image=origin+"/api/og?guid="+encodeURIComponent(guid)+"&v="+v+(record._blank?"&b=1":"");
+    image=origin+"/api/og?guid="+encodeURIComponent(guid)+"&v="+v+"&r=2"+(record._blank?"&b=1":"");
     imgW=1200;
     imgH=630;
   }
