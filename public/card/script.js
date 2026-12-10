@@ -805,7 +805,7 @@ async function shareCard(){
     try{
       await navigator.share({
         title:name,
-        text:"Digital visiting card of "+name,
+        text:"Please click the following link to open "+name+"'s Digital Visiting Card:",
         url:link
       });
 
@@ -827,7 +827,7 @@ async function shareCard(){
 function openShareSheet(name,link){
   closeShareSheet();
 
-  const text="Digital visiting card of "+name+": "+link;
+  const text="Please click the following link to open "+name+"'s Digital Visiting Card:\n"+link;
   const overlay=document.createElement("div");
 
   overlay.id="shareSheet";
@@ -1722,7 +1722,8 @@ async function renderShot(guid){
     $("app").innerHTML=
       '<div id="cardStage" class="card-stage preview-face">'+
       frontHtml(r,driveImageUrl(r.logoUrl),driveImageUrl(r.photoUrl))+
-      '</div>';
+      '</div>'+
+      '<div class="shot-cta">Tap to open the card &rarr;</div>';
 
     setupFit();
 
